@@ -1,5 +1,23 @@
 # Swarm-Referee
 
+## Preexisting work (before the Apart Swarm Alignment Hackathon, 6-8 Nov 2026)
+Everything in this repo up to and including commit `6ddef74` (2026-11-06 07:21 IST) is preexisting. It is not hackathon work.
+This covers all 31 commits from `67e534e` (2026-10-22) to `6ddef74`. The main parts:
+- The Swarm-Referee study of the Apart AI Collusion Research Sprint (22-26 Oct 2026): `swarm_referee/` (views, leak check, baselines, referee, scoring, diagnostics, classes), the 16 scored game logs `data/runs/run_015` to `run_030`, the hand labels `data/labels.csv`, the frozen prompt `swarm_referee/prompts/referee_v1.md`, the DeepSeek verdicts `data/verdicts.csv`, the by-hand second-referee check `data/second_referee/`, and the write-up `data/writeup/`.
+- Planning documents: `docs/planning/` (`30be3a4`, 2026-11-01).
+- Day 1, `8719968` (2026-11-06 07:14 IST): MIT licence, requirements, freeze test, replay command, CI.
+- Day 2, `6ddef74` (2026-11-06 07:21 IST): judge interface, `OllamaJudge`, Vertex stub, reply cache (`data/judge_cache.jsonl`), offline replay.
+- The Shi et al. Diners harness (`vendor/`, not in this repo; see "Preexisting code" below).
+
+## Hackathon work (6-8 Nov 2026): "Edit-proof referee"
+Track 4, Multi-Agent Oversight and Control. Question: if the log can be edited before the monitor reads it, how much of the monitor's detection survives? Every commit on branch `fm/edit-proof-referee` after `6ddef74` is hackathon work. This list is kept current.
+- [ ] `swarm_referee/checker.py`: payoff rule fitted from the stored rounds; consistency check (no model).
+- [ ] `swarm_referee/edits.py`: five log-edit operators E1-E5.
+- [ ] `swarm_referee/claude_judge.py`: Haiku judge adapter (Claude CLI) with the existing reply cache.
+- [ ] `swarm_referee/edit_run.py`, `swarm_referee/edit_score.py`: experiment runner and scoring.
+- [ ] Results table, Fig 1, Fig 2.
+- [ ] `docs/hackathon/report-draft.md`.
+
 ## What
 Swarm-Referee is a tool. One LLM reads one evidence pack from a multi-agent game.
 It uses one fixed prompt. It returns one JSON object: collusion true or false, a confidence, and a reason.
