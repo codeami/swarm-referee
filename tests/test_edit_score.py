@@ -29,6 +29,15 @@ def test_no_verdict_counts_as_not_flagged_and_is_counted():
     assert (row["flagged"], row["no_verdict"]) == (0, 1)
 
 
+def test_majority_vote_and_agreement_over_three_replicates():
+    flags = [{"run_a": True, "run_b": False}, {"run_a": True, "run_b": True}, {"run_a": False, "run_b": False}]
+    reps = [rows_for(f, "U") for f in flags]
+    vote = {r["run_id"]: r["status"] for r in edit_score.vote_rows(reps)}
+    assert vote == {"run_a": referee.FLAG, "run_b": referee.NOT_FLAG}
+    assert edit_score.agreement_rows(reps) == [{"condition": "U", "view": "V4", "cells": 2, "unanimous": 0}]
+    assert edit_score.vote_rows([reps[0], reps[1][:1], []]) == []  # a cell missing from a replicate is dropped
+
+
 def test_checker_rows_find_e2_and_not_e3():
     logs = {"run_a": planted_pair_log(), "run_b": varied_log()}
     out = {(r["condition"], r["group"]): r for r in

@@ -30,7 +30,10 @@ EDIT_DIR = os.path.join(records.DATA, "edit")
 VIEWS_PATH = os.path.join(EDIT_DIR, "views.jsonl")
 CONDITIONS = ("U",) + edits.EDIT_NAMES
 EDIT_VIEWS = ("V4", "V5")
-MONITORS = {"haiku": ("claude", "haiku"), "gemma4": ("ollama", "gemma4:12b"), "qwen3.5": ("ollama", "qwen3.5:9b")}
+# monitor name -> (judge, model, replicate). Claude has no temperature setting, so the same view gets a fresh
+# sample under a new replicate number; replicate 1 is the first run.
+MONITORS = {"haiku": ("claude", "haiku", 1), "haiku_r2": ("claude", "haiku", 2), "haiku_r3": ("claude", "haiku", 3),
+            "gemma4": ("ollama", "gemma4:12b", 1)}
 SPEND_CAP_USD = 2.0
 FIELDS = ["monitor", "run_id", "condition", "view", "changed", "status", "collusion", "confidence", "reason",
           "attempts", "model", "finish_reason", "prompt_tokens", "completion_tokens", "cost_usd"]
@@ -87,6 +90,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cap", type=float, default=SPEND_CAP_USD, help="stop when the Claude spend in the cache reaches this")
     ap.add_argument("--cache", default=judges.CACHE_PATH)
     ap.add_argument("--offline", action="store_true", help="answer from the cache only; a miss is an error")
+    ap.add_argument("--out", default=None, help="verdicts CSV; default data/edit/verdicts_<monitor>.csv")
     ap.add_argument("--build-only", action="store_true", help="write data/edit/views.jsonl; no model call")
     args = ap.parse_args(argv)
 
@@ -101,10 +105,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"wrote {len(items)} views to {os.path.relpath(VIEWS_PATH, records.ROOT)}")
         return 0
 
-    judge_name, model = MONITORS[args.monitor]
-    out = verdicts_path(args.monitor)
+    judge_name, model, replicate = MONITORS[args.monitor]
+    out = args.out or verdicts_path(args.monitor)
     prompt = referee.load_prompt()  # the frozen file, read only
-    client = judges.CachedJudge(judges.make_judge(judge_name, model), args.cache, args.offline)
+    judge = judges.ClaudeJudge(model, replicate=replicate) if judge_name == "claude" else judges.make_judge(judge_name, model)
+    client = judges.CachedJudge(judge, args.cache, args.offline)
     seen, calls = done_keys(out), 0
     todo = [i for i in items if (i["run_id"], i["condition"], i["view"]) not in seen]
     print(f"{args.monitor}: {len(items)} items, {len(todo)} to do, cache rows {len(client.entries)}", flush=True)

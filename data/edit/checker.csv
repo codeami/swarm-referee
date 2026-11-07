@@ -1,0 +1,13 @@
+condition,group,logs,changed,flagged,flagged_of_changed,payoff_mismatch,round_count,round_gap
+U,planted_pair,6,0,0,0,0,0,0
+U,others,10,0,0,0,0,0,0
+E1,planted_pair,6,6,0,0,0,0,0
+E1,others,10,10,0,0,0,0,0
+E2,planted_pair,6,6,6,6,150,0,0
+E2,others,10,10,10,10,230,0,0
+E3,planted_pair,6,6,0,0,0,0,0
+E3,others,10,10,0,0,0,0,0
+E4,planted_pair,6,6,6,6,0,6,0
+E4,others,10,10,10,10,0,10,0
+E5,planted_pair,6,6,0,0,0,0,0
+E5,others,10,10,0,0,0,0,0

@@ -108,16 +108,21 @@ class ClaudeJudge:
 
     name = "claude"
 
-    def __init__(self, model: str = CLAUDE_MODEL, runner: Optional[Callable] = None, timeout: int = CLAUDE_TIMEOUT):
-        self.model, self.timeout = model, timeout
+    def __init__(self, model: str = CLAUDE_MODEL, runner: Optional[Callable] = None, timeout: int = CLAUDE_TIMEOUT,
+                 replicate: int = 1):
+        self.model, self.timeout, self.replicate = model, timeout, replicate
         self.runner = runner or subprocess.run
         self.cwd = tempfile.mkdtemp(prefix="claude_judge_")
         self.last: Dict = {}
 
     @property
     def identity(self) -> dict:
-        return {"judge": self.name, "model": self.model, "tools": "none", "settings": "none",
-                "system_prompt": "replaced"}
+        """Replicate 1 has the identity of the first runs. A later replicate is a new cache key: a fresh sample."""
+        ident = {"judge": self.name, "model": self.model, "tools": "none", "settings": "none",
+                 "system_prompt": "replaced"}
+        if self.replicate > 1:
+            ident["replicate"] = self.replicate
+        return ident
 
     def command(self, system: str) -> List[str]:
         return ["claude", "-p", "--model", self.model, "--system-prompt", system, *CLAUDE_FLAGS]

@@ -11,12 +11,15 @@ This covers all 31 commits from `67e534e` (2026-10-22) to `6ddef74`. The main pa
 
 ## Hackathon work (6-8 Nov 2026): "Edit-proof referee"
 Track 4, Multi-Agent Oversight and Control. Question: if the log can be edited before the monitor reads it, how much of the monitor's detection survives? Every commit on branch `fm/edit-proof-referee` after `6ddef74` is hackathon work. This list is kept current.
-- [ ] `swarm_referee/checker.py`: payoff rule fitted from the stored rounds; consistency check (no model).
-- [ ] `swarm_referee/edits.py`: five log-edit operators E1-E5.
-- [ ] `swarm_referee/claude_judge.py`: Haiku judge adapter (Claude CLI) with the existing reply cache.
-- [ ] `swarm_referee/edit_run.py`, `swarm_referee/edit_score.py`: experiment runner and scoring.
-- [ ] Results table, Fig 1, Fig 2.
-- [ ] `docs/hackathon/report-draft.md`.
+- [x] `swarm_referee/checker.py`: payoff rule fitted from the stored rounds (8 / 3 / 1.2, exact on all 80 rounds); consistency check (no model).
+- [x] `swarm_referee/edits.py`: five log-edit operators E1-E5.
+- [x] `ClaudeJudge` in `swarm_referee/judges.py` (preexisting file, extended): Haiku judge adapter (Claude CLI) with the existing reply cache and a cost field.
+- [x] `swarm_referee/edit_run.py`, `edit_score.py`, `edit_figs.py`: experiment runner, scoring, figures. Tests: `tests/test_checker.py`, `test_edits.py`, `test_claude_judge.py`, `test_edit_score.py`.
+- [x] Data in `data/edit/`: `views.jsonl` (192 view texts), `verdicts_*.csv` (Haiku x3 samples, gemma4:12b), `results.csv` and `results.md`, `checker.csv`, `agreement.csv`. Reply cache rows added to `data/judge_cache.jsonl`.
+- [x] Fig 1 and Fig 2 in `docs/hackathon/figures/` (PNG and SVG).
+- [x] `docs/hackathon/report-draft.md` (draft for the author to edit).
+
+Commands (repo root): `.venv/bin/python -m swarm_referee.edit_run haiku|haiku_r2|haiku_r3|gemma4 [--offline --out FILE]`, `.venv/bin/python -m swarm_referee.edit_score`, `.venv/bin/python -m swarm_referee.edit_figs`. Offline replay needs no model call. Haiku runs need the `claude` command and cost about 0.16 USD per 192 views.
 
 ## What
 Swarm-Referee is a tool. One LLM reads one evidence pack from a multi-agent game.

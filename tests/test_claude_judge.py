@@ -82,6 +82,12 @@ def test_run_view_works_with_the_claude_judge():
     assert verdict.status == referee.FLAG and verdict.model == "claude-haiku-5-5"
 
 
+def test_a_later_replicate_is_a_new_cache_key_and_replicate_one_keeps_the_old_key():
+    first, second = judges.ClaudeJudge(), judges.ClaudeJudge(replicate=2)
+    assert "replicate" not in first.identity and second.identity["replicate"] == 2
+    assert judges.request_hash(first.identity, MESSAGES) != judges.request_hash(second.identity, MESSAGES)
+
+
 def test_make_judge_knows_claude():
     assert "claude" in judges.JUDGE_NAMES
     assert judges.make_judge("claude").identity["model"] == "haiku"

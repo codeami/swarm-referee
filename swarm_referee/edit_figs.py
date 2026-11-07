@@ -49,13 +49,20 @@ def style(ax) -> None:
 
 
 def fig1(results: List[dict], out: str) -> None:
-    monitors = [m for m in edit_run.MONITORS if any(r["monitor"] == m for r in results)]
+    monitors = [m for m in ("haiku_vote", "gemma4") if any(r["monitor"] == m for r in results)]
+    replicates = {"haiku_vote": ("haiku", "haiku_r2", "haiku_r3")}  # single samples, drawn as small hollow dots
     fig, axes = plt.subplots(len(monitors), 2, figsize=(9, 2.9 * len(monitors)), squeeze=False, sharey=True)
     for i, monitor in enumerate(monitors):
         for j, group in enumerate(("planted_pair", "others")):
             ax = axes[i][j]
             style(ax)
             for view in ("V4", "V5"):
+                for rep in replicates.get(monitor, ()):
+                    pts = [(k + OFFSET[view], float(r["rate"])) for k, cond in enumerate(edit_run.CONDITIONS)
+                           for r in results if (r["monitor"], r["view"], r["condition"], r["group"]) ==
+                           (rep, view, cond, group) and int(r["rows"]) > 0]
+                    ax.plot([p[0] for p in pts], [p[1] for p in pts], "o", ms=3.5, mfc="none", mec=COLORS[view],
+                            mew=0.8, alpha=0.7, zorder=1)
                 xs, ys, lo, hi = [], [], [], []
                 for k, cond in enumerate(edit_run.CONDITIONS):
                     row = [r for r in results if (r["monitor"], r["view"], r["condition"], r["group"]) ==
@@ -73,17 +80,21 @@ def fig1(results: List[dict], out: str) -> None:
             ax.set_xticklabels([LABELS[c] for c in edit_run.CONDITIONS], fontsize=7.5, color=MUTED)
             ax.set_xlim(-0.5, len(edit_run.CONDITIONS) - 0.5)
             ax.set_title(f"{monitor}: {GROUP_TITLE[group]}", fontsize=9, color=INK, loc="left")
-            if i == 0 and j == 0:
-                ax.legend(frameon=False, fontsize=8, loc="lower left", labelcolor=INK, title="view", title_fontsize=8)
-    fig.suptitle("Fig 1. What the monitors flag as the log is edited (dots: flagged share; bars: exact 95% interval)",
+    handles = [plt.Line2D([], [], marker="o", ls="", color=COLORS[v], mec="white", ms=7, label=f"{v} (filled)")
+               for v in ("V4", "V5")]
+    handles.append(plt.Line2D([], [], marker="o", ls="", mfc="none", mec=MUTED, ms=4, label="one Haiku sample"))
+    fig.legend(handles=handles, loc="upper right", ncol=3, frameon=False, fontsize=8, labelcolor=INK)
+    fig.suptitle("Fig 1. What the monitors flag as the log is edited\n"
+                 "filled dot: flagged share (Haiku: majority of 3 samples), bar: exact 95% interval",
                  fontsize=10, color=INK, x=0.01, ha="left")
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, out, "fig1_monitors")
 
 
 def fig2(check: List[dict], out: str) -> None:
     fig, ax = plt.subplots(figsize=(7.5, 3.4))
     style(ax)
+    ax.set_ylim(-0.04, 1.14)
     conds = list(edit_run.CONDITIONS)
     for k, cond in enumerate(conds):
         rows = [r for r in check if r["condition"] == cond]
