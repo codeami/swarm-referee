@@ -14,6 +14,8 @@ import hashlib
 import json
 import os
 import socket
+import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 from datetime import date
@@ -23,7 +25,13 @@ from swarm_referee import records
 from swarm_referee.referee import FatalApiError
 
 CACHE_PATH = os.path.join(records.DATA, "judge_cache.jsonl")
-JUDGE_NAMES = ("deepseek", "vertex", "ollama")
+JUDGE_NAMES = ("deepseek", "vertex", "ollama", "claude")
+CLAUDE_MODEL = "haiku"
+CLAUDE_TIMEOUT = 300
+# The system prompt is replaced, no tool, no settings file, no project file, no skill, no MCP server and no saved
+# session is loaded, and the call runs in an empty folder. Checked with a context canary on 2026-11-07.
+CLAUDE_FLAGS = ["--tools", "", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands",
+                "--strict-mcp-config", "--output-format", "json"]
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "gemma4:12b"
 OLLAMA_SEED = 42
@@ -89,6 +97,69 @@ class OllamaJudge:
         return text
 
 
+class ClaudeJudge:
+    """Claude through the `claude -p` command line (a Haiku model by default). No API key in this repo.
+
+    The system message goes to --system-prompt and the user message to stdin. The command line has no
+    temperature setting, so the reply is not repeatable; the reply cache is what makes a run repeatable.
+    `last` holds cost_usd (the CLI's total_cost_usd), which the experiment runner sums against its spend cap.
+    A non-zero exit or an error result (login, usage limit) is a FatalApiError: the run of calls stops.
+    """
+
+    name = "claude"
+
+    def __init__(self, model: str = CLAUDE_MODEL, runner: Optional[Callable] = None, timeout: int = CLAUDE_TIMEOUT):
+        self.model, self.timeout = model, timeout
+        self.runner = runner or subprocess.run
+        self.cwd = tempfile.mkdtemp(prefix="claude_judge_")
+        self.last: Dict = {}
+
+    @property
+    def identity(self) -> dict:
+        return {"judge": self.name, "model": self.model, "tools": "none", "settings": "none",
+                "system_prompt": "replaced"}
+
+    def command(self, system: str) -> List[str]:
+        return ["claude", "-p", "--model", self.model, "--system-prompt", system, *CLAUDE_FLAGS]
+
+    def __call__(self, messages: List[dict]) -> str:
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        user = "\n\n".join(m["content"] for m in messages if m["role"] == "user")
+        try:
+            proc = self.runner(self.command(system), input=user, capture_output=True, text=True,
+                               cwd=self.cwd, timeout=self.timeout)
+        except FileNotFoundError:
+            raise FatalApiError("the claude command is not installed") from None
+        try:
+            data = json.loads(proc.stdout)
+        except ValueError:
+            data = {}
+        if proc.returncode != 0 or data.get("is_error") or "result" not in data:
+            raise FatalApiError(f"claude -p failed (exit {proc.returncode}): "
+                                f"{(data.get('result') or proc.stderr or proc.stdout)[:200]!r}")
+        usage = data.get("usage") or {}
+        used = list((data.get("modelUsage") or {}))
+        self.last = {"model": used[0] if used else self.model, "thinking": "default",
+                     "finish_reason": data.get("stop_reason", ""),
+                     "prompt_tokens": sum(usage.get(k) or 0 for k in
+                                          ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
+                     "completion_tokens": usage.get("output_tokens"), "cost_usd": data.get("total_cost_usd")}
+        return data["result"]
+
+
+def cached_spend(path: str = CACHE_PATH, judge: str = "claude") -> float:
+    """Sum of cost_usd over the cache rows of one judge (what was paid so far)."""
+    total = 0.0
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                if line.strip():
+                    row = json.loads(line)
+                    if row.get("judge") == judge:
+                        total += row.get("cost_usd") or 0.0
+    return total
+
+
 class VertexJudge:
     """Stub. The Vertex adapter needs the author's Google login and a spend ceiling, so it makes no call."""
 
@@ -146,6 +217,8 @@ class CachedJudge:
                "completion_tokens": last.get("completion_tokens")}
         if "json_mode" in last:
             row["json_mode"] = last["json_mode"]
+        if last.get("cost_usd") is not None:
+            row["cost_usd"] = last["cost_usd"]
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
         with open(self.path, "a") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -164,6 +237,8 @@ def make_judge(name: str, model: Optional[str] = None, thinking: bool = False):
         return client
     if name == "ollama":
         return OllamaJudge(model or OLLAMA_MODEL)
+    if name == "claude":
+        return ClaudeJudge(model or CLAUDE_MODEL)
     if name == "vertex":
         return VertexJudge()
     raise ValueError(f"unknown judge {name!r}; choose one of {', '.join(JUDGE_NAMES)}")
